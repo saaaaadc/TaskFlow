@@ -1,99 +1,30 @@
-# Task Manager REST API
+# TaskFlow 2.0
+Authenticated task management REST API built with Flask, SQLAlchemy, JWT and Alembic. Supports task CRUD, priorities, dates, timestamps, search, filters, sorting and pagination. Each user sees only their own tasks.
 
-A simple CRUD REST API for managing tasks, built with Flask and SQLAlchemy.
-Supports creating, reading, updating, and deleting tasks, backed by a SQLite database.
-
-## Features
-
-- Full CRUD operations (Create, Read, Update, Delete)
-- Input validation with clear error messages
-- Structured error handling (400, 404, 500 responses)
-- Request logging
-- Unit test suite covering all endpoints (pytest)
-
-## Tech Stack
-
-- Python 3
-- Flask
-- Flask-SQLAlchemy (ORM)
-- SQLite (default; can be swapped for MySQL/PostgreSQL by changing the DB URI)
-- pytest
-
-## Setup
-
-1. Clone the repository:
-   ```
-   git clone <your-repo-url>
-   cd task-api
-   ```
-
-2. Create a virtual environment (recommended):
-   ```
-   python3 -m venv venv
-   source venv/bin/activate   # On Windows: venv\Scripts\activate
-   ```
-
-3. Install dependencies:
-   ```
-   pip install -r requirements.txt
-   ```
-
-4. Run the app:
-   ```
-   python app.py
-   ```
-
-   The API will be available at `http://127.0.0.1:5000`.
-
-## Running Tests
-
+## Windows quick start
+In the project directory with the virtual environment activated:
+```powershell
+python -m pip install -r requirements.txt
+$env:JWT_SECRET_KEY = (python -c "import secrets; print(secrets.token_hex(32))")
+python -m flask --app wsgi db upgrade
+python -m pytest -q
+python app.py
 ```
-pytest -v
-```
+Open http://127.0.0.1:5000/docs (Swagger assets require internet). Register using POST /auth/register, log in with POST /auth/login, copy access_token into Swagger Authorize, then create and list tasks. Tokens expire after 15 minutes by default. Keep the secret private; set a stable secret for deployment.
 
-## API Endpoints
+## Data and compatibility
+The new version uses instance/taskflow_v2.db by default, leaving the original tasks.db untouched. Old anonymous tasks are not automatically imported. API now requires authentication and GET /tasks returns a paginated object. Tests use an isolated in-memory database. Timestamps are UTC; SQLite may return them without an offset.
 
-| Method | Endpoint         | Description           |
-|--------|------------------|------------------------|
-| GET    | /tasks           | List all tasks         |
-| GET    | /tasks/<id>      | Get a single task      |
-| POST   | /tasks           | Create a new task      |
-| PUT    | /tasks/<id>      | Update an existing task|
-| DELETE | /tasks/<id>      | Delete a task          |
+## PostgreSQL and deployment
+Set DATABASE_URL to a PostgreSQL connection string and JWT_SECRET_KEY to a strong persistent secret. Run `python -m flask --app wsgi db upgrade` before serving. Docker: `docker build -t taskflow .` then `docker run --rm -p 8000:8000 -e JWT_SECRET_KEY -e DATABASE_URL taskflow` (export both variables first). On a Linux hosting service use `gunicorn wsgi:app --bind 0.0.0.0:$PORT` after migration. Use persistent PostgreSQL for cloud hosting; verify provider pricing and limits before creating resources. No live deployment is claimed. GitHub Actions runs pytest on push and pull requests; deployment is manual.
 
-## Example Requests
+## Endpoints
+- GET /health
+- POST /auth/register and /auth/login
+- GET /tasks?status=pending&priority=high&search=learn&page=1&per_page=10&sort=-created_at
+- POST /tasks
+- GET, PUT, DELETE /tasks/{id}
+- GET /docs and /openapi.json
 
-**Create a task:**
-```bash
-curl -X POST http://127.0.0.1:5000/tasks \
-  -H "Content-Type: application/json" \
-  -d '{"title": "Finish resume", "status": "in_progress"}'
-```
-
-**Get all tasks:**
-```bash
-curl http://127.0.0.1:5000/tasks
-```
-
-**Update a task:**
-```bash
-curl -X PUT http://127.0.0.1:5000/tasks/1 \
-  -H "Content-Type: application/json" \
-  -d '{"status": "completed"}'
-```
-
-**Delete a task:**
-```bash
-curl -X DELETE http://127.0.0.1:5000/tasks/1
-```
-
-## Project Structure
-
-```
-task-api/
-├── app.py          # Flask app and route definitions
-├── models.py       # SQLAlchemy database models
-├── test_app.py     # Unit tests (pytest)
-├── requirements.txt
-└── README.md
-```
+## Limitations
+No refresh tokens, password reset, rate limiting or automatic deployment. Local development server is not intended for production. Review hosting security before public use.
